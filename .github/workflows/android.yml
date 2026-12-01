@@ -38,11 +38,6 @@ jobs:
       - name: Flutter analyze
         run: flutter analyze
 
-      - name: Set up Gradle 9.5
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.5'
-
       - name: Build Android APK directly with Gradle
         shell: bash
         run: |
