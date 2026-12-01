@@ -25,6 +25,14 @@ android {
             jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
         }
     }
+
+    // The CI release APK must be signed so Android can install it.
+    // This uses the standard Android debug signing key for this development build.
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.debug
+        }
+    }
 }
 
 dependencies {
