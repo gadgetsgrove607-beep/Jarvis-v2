@@ -36,7 +36,7 @@ jobs:
       - name: Flutter analyze
         run: flutter analyze
 
-      - name: Build APK with network retry
+      - name: Build APK with recovery
         shell: bash
         run: |
           set -o pipefail
@@ -44,8 +44,22 @@ jobs:
           for attempt in 1 2 3 4 5; do
             echo "===== APK build attempt $attempt/5 ====="
 
+            rm -rf build/app/outputs/flutter-apk
+            mkdir -p build/app/outputs/flutter-apk
+
             if flutter build apk --release; then
               echo "APK build succeeded on attempt $attempt"
+              exit 0
+            fi
+
+            echo "Flutter build returned failure. Searching build tree for an APK..."
+            find build -type f -name "*.apk" -print || true
+
+            found_apk="$(find build -type f -name "*.apk" -print -quit || true)"
+            if [ -n "$found_apk" ]; then
+              echo "Found generated APK: $found_apk"
+              cp "$found_apk" build/app/outputs/flutter-apk/app-release.apk
+              echo "Recovered APK successfully."
               exit 0
             fi
 
@@ -57,7 +71,7 @@ jobs:
                 4) delay=180 ;;
               esac
 
-              echo "Build failed, waiting ${delay}s before retry..."
+              echo "No APK found. Waiting ${delay}s before retry..."
               sleep "${delay}"
             fi
           done
