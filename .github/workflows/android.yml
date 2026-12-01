@@ -74,7 +74,14 @@ jobs:
           fi
 
           cp "$apk" build/app/outputs/flutter-apk/app-release.apk
-          echo "Final APK: build/app/outputs/flutter-apk/app-release.apk"
+
+          echo "Verifying APK signature..."
+          apksigner verify --verbose build/app/outputs/flutter-apk/app-release.apk
+
+          echo "Verifying APK zip alignment..."
+          zipalign -c -v 4 build/app/outputs/flutter-apk/app-release.apk
+
+          echo "Final verified APK: build/app/outputs/flutter-apk/app-release.apk"
 
       - uses: actions/upload-artifact@v4
         with:
