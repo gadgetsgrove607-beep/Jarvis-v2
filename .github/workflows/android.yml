@@ -75,11 +75,15 @@ jobs:
 
           cp "$apk" build/app/outputs/flutter-apk/app-release.apk
 
+          echo "Locating Android build-tools..."
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)"
+          echo "Using build-tools: $BUILD_TOOLS"
+
           echo "Verifying APK signature..."
-          apksigner verify --verbose build/app/outputs/flutter-apk/app-release.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose build/app/outputs/flutter-apk/app-release.apk
 
           echo "Verifying APK zip alignment..."
-          zipalign -c -v 4 build/app/outputs/flutter-apk/app-release.apk
+          "$BUILD_TOOLS/zipalign" -c -v 4 build/app/outputs/flutter-apk/app-release.apk
 
           echo "Final verified APK: build/app/outputs/flutter-apk/app-release.apk"
 
