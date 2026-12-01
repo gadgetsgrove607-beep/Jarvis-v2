@@ -7,6 +7,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
 
@@ -28,6 +29,7 @@ jobs:
       - name: Check Java and Flutter environment
         run: |
           java -version
+          flutter --version
           flutter doctor --verbose
 
       - name: Flutter pub get
@@ -36,48 +38,48 @@ jobs:
       - name: Flutter analyze
         run: flutter analyze
 
-      - name: Build APK with recovery
+      - name: Set up Gradle 9.5
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5'
+
+      - name: Build Android APK directly with Gradle
         shell: bash
         run: |
-          set -o pipefail
+          set -euo pipefail
 
-          for attempt in 1 2 3 4 5; do
-            echo "===== APK build attempt $attempt/5 ====="
+          rm -rf build/app/outputs/flutter-apk
+          rm -rf android/app/build
+          mkdir -p build/app/outputs/flutter-apk
 
-            rm -rf build/app/outputs/flutter-apk
-            mkdir -p build/app/outputs/flutter-apk
+          for attempt in 1 2 3; do
+            echo "===== Gradle APK build attempt $attempt/3 ====="
 
-            if flutter build apk --release; then
-              echo "APK build succeeded on attempt $attempt"
-              exit 0
+            if gradle --no-daemon --stacktrace -p android assembleRelease; then
+              echo "Gradle Android build succeeded."
+              break
             fi
 
-            echo "Flutter build returned failure. Searching build tree for an APK..."
-            find build -type f -name "*.apk" -print || true
-
-            found_apk="$(find build -type f -name "*.apk" -print -quit || true)"
-            if [ -n "$found_apk" ]; then
-              echo "Found generated APK: $found_apk"
-              cp "$found_apk" build/app/outputs/flutter-apk/app-release.apk
-              echo "Recovered APK successfully."
-              exit 0
+            if [ "$attempt" -eq 3 ]; then
+              echo "Gradle Android build failed after 3 attempts."
+              exit 1
             fi
 
-            if [ "$attempt" -lt 5 ]; then
-              case "$attempt" in
-                1) delay=30 ;;
-                2) delay=60 ;;
-                3) delay=120 ;;
-                4) delay=180 ;;
-              esac
-
-              echo "No APK found. Waiting ${delay}s before retry..."
-              sleep "${delay}"
-            fi
+            echo "Gradle build failed. Waiting before retry..."
+            sleep $((attempt * 30))
           done
 
-          echo "APK build failed after 5 attempts."
-          exit 1
+          echo "Searching for generated APK..."
+          find android/app/build -type f -name "*.apk" -print
+
+          apk="$(find android/app/build -type f -name "app-release.apk" -print -quit || true)"
+          if [ -z "$apk" ]; then
+            echo "ERROR: app-release.apk was not generated."
+            exit 1
+          fi
+
+          cp "$apk" build/app/outputs/flutter-apk/app-release.apk
+          echo "Final APK: build/app/outputs/flutter-apk/app-release.apk"
 
       - uses: actions/upload-artifact@v4
         with:
